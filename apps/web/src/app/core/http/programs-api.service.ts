@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { ApiSuccessResponse } from '../models/api-response.model';
 import type {
@@ -10,6 +10,8 @@ import type {
   ProgramListItem,
   ProgramProgressView,
   ProgramWorkspaceView,
+  WorkspaceLevelItem,
+  WorkspaceLessonItem,
 } from '../models/program.models';
 
 @Injectable({ providedIn: 'root' })
@@ -146,7 +148,14 @@ export class ProgramsApiService {
       .get<ApiSuccessResponse<ProgramWorkspaceView>>(
         `${this.baseUrl}/learner/programs/${programId}/workspace`,
       )
-      .pipe(map((r) => r.data));
+      .pipe(
+        map((r) => r.data),
+        catchError((err: HttpErrorResponse) => {
+          // Prod API may lag web deploy; compose workspace from existing endpoints.
+          if (err.status !== 404) return throwError(() => err);
+          return this.myWorkspaceFallback(programId);
+        }),
+      );
   }
 
   myLevel(programId: string, levelId: string): Observable<LearnerLevelDetail> {
@@ -155,6 +164,91 @@ export class ProgramsApiService {
         `${this.baseUrl}/learner/programs/${programId}/levels/${levelId}`,
       )
       .pipe(map((r) => r.data));
+  }
+
+  private myWorkspaceFallback(programId: string): Observable<ProgramWorkspaceView> {
+    return this.myProgram(programId).pipe(
+      switchMap((program) => {
+        if (!program.levels.length) {
+          return of(this.toWorkspaceFromLevels(program, []));
+        }
+        return forkJoin(
+          program.levels.map((level) =>
+            this.myLevel(programId, level.id).pipe(catchError(() => of(null))),
+          ),
+        ).pipe(map((details) => this.toWorkspaceFromLevels(program, details.filter(Boolean) as LearnerLevelDetail[])));
+      }),
+    );
+  }
+
+  private toWorkspaceFromLevels(
+    program: ProgramProgressView,
+    details: LearnerLevelDetail[],
+  ): ProgramWorkspaceView {
+    const byId = new Map(details.map((d) => [d.level.id, d]));
+    const levels: WorkspaceLevelItem[] = program.levels.map((summary) => {
+      const detail = byId.get(summary.id);
+      const lessons: WorkspaceLessonItem[] = (detail?.courses ?? []).flatMap((course) =>
+        (course.lessons ?? []).map((lesson) => ({
+          id: lesson.id,
+          title: lesson.title,
+          type: lesson.type,
+          durationSeconds: lesson.durationSeconds,
+          sortOrder: lesson.sortOrder,
+          courseId: course.id,
+          courseTitle: course.title,
+          assignmentId: course.assignmentId,
+          levelId: summary.id,
+          locked: !!detail?.level.locked || !course.assignmentId,
+          status: course.completed ? 'COMPLETED' : 'NOT_STARTED',
+          watchPercentage: course.completed ? 100 : null,
+          resumePositionSec: null,
+        })),
+      );
+      return {
+        id: summary.id,
+        title: summary.title,
+        description: summary.description,
+        sortOrder: summary.sortOrder,
+        number: summary.number,
+        isFinal: summary.isFinal,
+        locked: summary.locked,
+        available: summary.available,
+        completed: summary.completed,
+        status: summary.status,
+        unlockHint: detail?.unlockHint ?? null,
+        lessonCount: lessons.length,
+        videoCount: lessons.filter((l) => l.type === 'VIDEO').length,
+        completedLessonCount: lessons.filter((l) => l.status === 'COMPLETED').length,
+        lessons,
+        finalAssessment: summary.finalAssessment,
+      };
+    });
+
+    const flat = levels.flatMap((level) =>
+      level.lessons.filter((lesson) => !lesson.locked && !!lesson.assignmentId),
+    );
+    const resumeLesson =
+      flat.find((lesson) => lesson.status !== 'COMPLETED') ?? flat[0] ?? null;
+
+    return {
+      ...program,
+      totalVideos:
+        program.totalVideos ??
+        levels.reduce((sum, level) => sum + level.videoCount, 0),
+      totalLessons:
+        program.totalLessons ??
+        levels.reduce((sum, level) => sum + level.lessonCount, 0),
+      levels,
+      resume: resumeLesson
+        ? {
+            levelId: resumeLesson.levelId,
+            courseId: resumeLesson.courseId,
+            assignmentId: resumeLesson.assignmentId!,
+            lessonId: resumeLesson.id,
+          }
+        : null,
+    };
   }
 
   certificate(programId: string): Observable<ProgramCertificate> {
