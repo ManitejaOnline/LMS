@@ -17,6 +17,8 @@ function view(partial: Partial<ProgramProgressView> = {}): ProgramProgressView {
     totalCourses: 2,
     completedCourses: 1,
     progressPercent: 50,
+    totalVideos: 0,
+    totalLessons: 0,
     certificate: null,
     programCompleted: false,
     courseIds: ['c1', 'c2'],

@@ -14,7 +14,6 @@ import { ProgramsApiService } from '../../core/http/programs-api.service';
 import type { CourseAssignmentDto, LearningDashboardDto } from '../../core/models/domain.models';
 import type { ProgramProgressView } from '../../core/models/program.models';
 import {
-  levelRoute,
   programRoute,
   standaloneAssignments,
 } from '../../shared/utils/program-progress.util';
@@ -35,17 +34,14 @@ import { environment } from '../../../environments/environment';
     DatePipe,
   ],
   template: `
-    <app-page-header
-      title="Progress"
-      subtitle="Your training programs and courses."
-    />
+    <app-page-header title="My Learning" subtitle="Your assigned courses." />
 
     @if (error()) {
       <p-message severity="error" [text]="error()!" styleClass="w-full mb-3" />
     }
 
     @if (loading()) {
-      <app-loading-state message="Loading progress…" />
+      <app-loading-state message="Loading learning…" />
     } @else {
       <div class="ctp-kpi-grid mb">
         <app-stat-card label="Overall %" [value]="overall()" icon="pi pi-chart-pie" />
@@ -57,80 +53,113 @@ import { environment } from '../../../environments/environment';
       @if (!programs().length && !assignments().length) {
         <p class="muted empty">No training assigned yet. Contact your administrator.</p>
       } @else {
-        <div class="tile-grid">
+        <div class="stack">
           @for (program of programs(); track program.enrollmentId) {
-            <article class="tile program-tile">
-              <div class="tile-top">
-                <app-status-badge [status]="program.status" />
-                <span class="levels-pill">{{ program.levels.length }} levels</span>
-              </div>
-              <h2>{{ program.programName }}</h2>
-              <p class="muted">
-                {{ program.completedCourses }} / {{ program.totalCourses }} courses · {{ program.progressPercent }}%
-              </p>
-              <div class="level-chips" aria-label="Levels">
-                @for (level of program.levels; track level.id) {
-                  <a
-                    [routerLink]="levelRoute(program.programId, level.id)"
-                    class="chip"
-                    [class.locked]="level.locked"
-                    [class.done]="level.completed"
-                    [attr.aria-disabled]="level.locked ? true : null"
-                    (click)="level.locked && $event.preventDefault()"
-                  >
-                    <i class="pi pi-play" aria-hidden="true"></i>
-                    {{ level.isFinal ? 'Final' : 'L' + level.number }}
-                  </a>
-                }
+            <a [routerLink]="programRoute(program.programId)" class="course-card link-card">
+              <div class="card-top">
+                <div class="thumb program-thumb" aria-hidden="true">
+                  <i class="pi pi-sitemap"></i>
+                </div>
+                <div class="card-copy">
+                  <div class="title-row">
+                    <h2>{{ program.programName }}</h2>
+                    <app-status-badge [status]="program.status" />
+                  </div>
+                  @if (program.programDescription) {
+                    <p class="desc">{{ program.programDescription }}</p>
+                  }
+                  <p class="muted">
+                    {{ program.levels.length }}
+                    {{ program.levels.length === 1 ? 'level' : 'levels' }}
+                    · {{ program.totalVideos ?? 0 }}
+                    {{ (program.totalVideos ?? 0) === 1 ? 'video' : 'videos' }}
+                    · {{ program.progressPercent }}% complete
+                  </p>
+                </div>
               </div>
               <div class="bar"><span [style.width.%]="program.progressPercent"></span></div>
-              <a
-                [routerLink]="programRoute(program.programId)"
-                class="no-underline start-wrap"
-              >
-                <p-button label="Start" icon="pi pi-play" size="small" />
-              </a>
-            </article>
+              <span class="cta">
+                {{ programCta(program) }}
+                <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </span>
+            </a>
           }
 
           @for (item of assignments(); track item.id) {
-            <article class="tile course-tile" [class.locked]="item.isLocked">
-              <div class="tile-top">
-                <app-status-badge [status]="item.isLocked ? 'LOCKED' : item.status" />
-                @if (item.dueAt) {
-                  <span class="due">Due {{ item.dueAt | date: 'mediumDate' }}</span>
-                }
-              </div>
-              <div class="course-head">
-                @if (item.course.thumbnailMedia?.publicUrl) {
-                  <img [src]="mediaUrl(item.course.thumbnailMedia!.publicUrl)" alt="" />
-                } @else {
-                  <div class="thumb">{{ item.course.title[0] }}</div>
-                }
-                <div>
-                  <h2>{{ item.course.title }}</h2>
-                  <p class="muted">{{ item.course.code }} · Course</p>
+            @if (item.isLocked) {
+              <article class="course-card locked">
+                <div class="card-top">
+                  @if (item.course.thumbnailMedia?.publicUrl) {
+                    <img class="thumb" [src]="mediaUrl(item.course.thumbnailMedia!.publicUrl)" alt="" />
+                  } @else {
+                    <div class="thumb letter-thumb">{{ item.course.title[0] }}</div>
+                  }
+                  <div class="card-copy">
+                    <div class="title-row">
+                      <h2>{{ item.course.title }}</h2>
+                      <app-status-badge status="LOCKED" />
+                    </div>
+                    @if (item.course.description) {
+                      <p class="desc">{{ item.course.description }}</p>
+                    }
+                    <p class="muted">
+                      Course
+                      @if (item.dueAt) {
+                        · Due {{ item.dueAt | date: 'mediumDate' }}
+                      }
+                      · {{ item.progressPercent }}% complete
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div class="bar"><span [style.width.%]="item.progressPercent"></span></div>
-              <p class="muted pct">{{ item.progressPercent }}% complete</p>
-              @if (item.isLocked) {
-                <p-button label="Locked" size="small" [outlined]="true" [disabled]="true" icon="pi pi-lock" />
-              } @else {
-                <a [routerLink]="['/app/learn', item.id]" class="no-underline">
-                  <p-button
-                    [label]="item.status === 'COMPLETED' ? 'Review' : item.status === 'IN_PROGRESS' ? 'Continue' : 'Start'"
-                    size="small"
-                  />
-                </a>
-              }
-            </article>
+                <div class="bar"><span [style.width.%]="item.progressPercent"></span></div>
+                <span class="cta disabled">
+                  Locked
+                  <i class="pi pi-lock" aria-hidden="true"></i>
+                </span>
+              </article>
+            } @else {
+              <a [routerLink]="['/app/learn', item.id]" class="course-card link-card">
+                <div class="card-top">
+                  @if (item.course.thumbnailMedia?.publicUrl) {
+                    <img class="thumb" [src]="mediaUrl(item.course.thumbnailMedia!.publicUrl)" alt="" />
+                  } @else {
+                    <div class="thumb letter-thumb">{{ item.course.title[0] }}</div>
+                  }
+                  <div class="card-copy">
+                    <div class="title-row">
+                      <h2>{{ item.course.title }}</h2>
+                      <app-status-badge [status]="item.status" />
+                    </div>
+                    @if (item.course.description) {
+                      <p class="desc">{{ item.course.description }}</p>
+                    }
+                    <p class="muted">
+                      Course
+                      @if (item.dueAt) {
+                        · Due {{ item.dueAt | date: 'mediumDate' }}
+                      }
+                      · {{ item.progressPercent }}% complete
+                    </p>
+                  </div>
+                </div>
+                <div class="bar"><span [style.width.%]="item.progressPercent"></span></div>
+                <span class="cta">
+                  {{ assignmentCta(item) }}
+                  <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                </span>
+              </a>
+            }
           }
         </div>
       }
     }
 
-    <p-dialog header="Level Complete" [(visible)]="levelCompleteVisible" [modal]="true" [style]="{ width: 'min(420px, 94vw)' }">
+    <p-dialog
+      header="Level Complete"
+      [(visible)]="levelCompleteVisible"
+      [modal]="true"
+      [style]="{ width: 'min(420px, 94vw)' }"
+    >
       <p>{{ completedLevelTitle }} completed.</p>
       <p>You've completed all required courses in this level. The next level is unlocked.</p>
       @if (nextLevelTitle) {
@@ -142,90 +171,79 @@ import { environment } from '../../../environments/environment';
   styles: [
     `
       .mb { margin-bottom: var(--ctp-section-gap); }
-      .muted { margin: 4px 0 0; color: var(--ctp-muted); font-size: 13px; }
-      .empty { margin-top: 8px; }
-      .tile-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
+      .muted { margin: 4px 0 0; color: var(--ctp-muted); font-size: 13px; line-height: 1.4; }
+      .desc {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: #475569;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
-      .tile {
+      .empty { margin-top: 8px; }
+      .stack {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 14px;
+        max-width: 860px;
+      }
+      .course-card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
         padding: 18px;
         border: 1px solid var(--ctp-border);
-        border-radius: var(--ctp-radius);
+        border-radius: 14px;
         background: #fff;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
         text-decoration: none;
         color: inherit;
-        min-height: 220px;
-        box-sizing: border-box;
-        transition: border-color 160ms ease, box-shadow 160ms ease;
       }
-      a.tile:hover {
-        border-color: color-mix(in srgb, var(--ctp-primary) 45%, var(--ctp-border));
+      a.course-card:hover {
+        border-color: color-mix(in srgb, var(--ctp-primary) 40%, var(--ctp-border));
         box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
       }
-      .tile.locked { opacity: 0.92; background: #fafafa; }
-      .tile-top {
+      .course-card.locked { background: #fafafa; }
+      .card-top {
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
+        gap: 14px;
+        align-items: flex-start;
       }
-      .levels-pill, .due {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--ctp-muted);
-        letter-spacing: 0.02em;
+      .thumb {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        object-fit: cover;
+        flex-shrink: 0;
+      }
+      .program-thumb,
+      .letter-thumb {
+        display: grid;
+        place-items: center;
+        background: var(--ctp-primary-soft);
+        color: var(--ctp-primary);
+        font-weight: 700;
+        font-size: 18px;
+      }
+      .card-copy { min-width: 0; flex: 1; }
+      .title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
       }
       h2 {
         margin: 0;
         font-size: 18px;
-        line-height: 1.3;
+        line-height: 1.25;
+        font-weight: 700;
       }
-      .current {
-        margin: 0;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--ctp-primary);
-      }
-      .level-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      .chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 6px 10px;
-        border-radius: 999px;
-        border: 1px solid var(--ctp-border);
-        background: #fff;
-        color: var(--ctp-ink);
-        text-decoration: none;
-        min-height: 32px;
-      }
-      .chip i { font-size: 10px; }
-      .chip:hover:not(.locked) {
-        border-color: color-mix(in srgb, var(--ctp-primary) 40%, var(--ctp-border));
-        color: var(--ctp-primary);
-      }
-      .chip.locked { color: var(--ctp-muted); background: #f3f4f6; pointer-events: none; }
-      .chip.done { color: #157347; border-color: #b7e4c7; background: #edf7f0; }
-      .start-wrap { margin-top: 4px; align-self: flex-start; }
-      .current { display: none; }
-      .cta { display: none; }
       .bar {
-        height: 4px;
+        height: 6px;
         border-radius: 999px;
-        background: var(--ctp-border);
+        background: #e8edf3;
         overflow: hidden;
-        margin-top: auto;
       }
       .bar span {
         display: block;
@@ -233,32 +251,25 @@ import { environment } from '../../../environments/environment';
         background: var(--ctp-primary);
       }
       .cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        align-self: flex-start;
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 10px;
+        background: var(--ctp-primary);
+        color: #fff;
         font-size: 13px;
-        font-weight: 600;
-        color: var(--ctp-primary);
-      }
-      .course-head {
-        display: flex;
-        gap: 12px;
-        align-items: flex-start;
-      }
-      .course-head img, .thumb {
-        width: 44px;
-        height: 44px;
-        border-radius: var(--ctp-radius);
-        object-fit: cover;
-        flex-shrink: 0;
-      }
-      .thumb {
-        display: grid;
-        place-items: center;
-        background: var(--ctp-primary-soft);
-        color: var(--ctp-primary);
         font-weight: 700;
       }
-      .pct { margin: 0; }
+      .cta.disabled {
+        background: #e5e7eb;
+        color: #6b7280;
+      }
       @media (max-width: 720px) {
-        .tile-grid { grid-template-columns: 1fr; }
+        .title-row { flex-direction: column; align-items: stretch; }
+        .cta { width: 100%; justify-content: center; }
       }
     `,
   ],
@@ -284,11 +295,22 @@ export class ProgressPageComponent implements OnInit {
   completedLevelTitle = '';
   nextLevelTitle = '';
 
-  levelRoute = levelRoute;
   programRoute = programRoute;
 
   mediaUrl(path: string): string {
     return path.startsWith('http') ? path : `${environment.mediaBaseUrl}${path}`;
+  }
+
+  programCta(program: ProgramProgressView): string {
+    if (program.programCompleted || program.status === 'COMPLETED') return 'Review course';
+    if (program.progressPercent > 0 || program.status === 'IN_PROGRESS') return 'Continue Learning';
+    return 'Continue Learning';
+  }
+
+  assignmentCta(item: CourseAssignmentDto): string {
+    if (item.status === 'COMPLETED') return 'Review';
+    if (item.status === 'IN_PROGRESS') return 'Continue Learning';
+    return 'Continue Learning';
   }
 
   overall(): number {
@@ -316,7 +338,7 @@ export class ProgressPageComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set(err?.error?.error?.message ?? 'Failed to load progress');
+        this.error.set(err?.error?.error?.message ?? 'Failed to load learning');
       },
     });
   }

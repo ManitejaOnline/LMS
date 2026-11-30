@@ -71,6 +71,34 @@ export function levelStatus(
   return 'AVAILABLE';
 }
 
+function countVideos(view: EvaluatedProgramView): number {
+  return view.levels.reduce(
+    (sum, level) =>
+      sum +
+      level.courses.reduce(
+        (inner, course) =>
+          inner +
+          (course.videoCount ??
+            course.lessons?.filter((lesson) => lesson.type === 'VIDEO').length ??
+            0),
+        0,
+      ),
+    0,
+  );
+}
+
+function countLessons(view: EvaluatedProgramView): number {
+  return view.levels.reduce(
+    (sum, level) =>
+      sum +
+      level.courses.reduce(
+        (inner, course) => inner + (course.lessonCount ?? course.lessons?.length ?? 0),
+        0,
+      ),
+    0,
+  );
+}
+
 export function toProgramSummary(view: EvaluatedProgramView) {
   return {
     enrollmentId: view.enrollmentId,
@@ -81,6 +109,8 @@ export function toProgramSummary(view: EvaluatedProgramView) {
     totalCourses: view.totalCourses,
     completedCourses: view.completedCourses,
     progressPercent: view.progressPercent,
+    totalVideos: countVideos(view),
+    totalLessons: countLessons(view),
     certificate: view.certificate,
     programCompleted: view.programCompleted,
     courseIds: [
@@ -90,6 +120,18 @@ export function toProgramSummary(view: EvaluatedProgramView) {
       const courseCount = level.courseCount ?? level.courses.length;
       const completedCourseCount =
         level.completedCourseCount ?? level.courses.filter((course) => course.completed).length;
+      const lessonCount = level.courses.reduce(
+        (sum, course) => sum + (course.lessonCount ?? course.lessons?.length ?? 0),
+        0,
+      );
+      const videoCount = level.courses.reduce(
+        (sum, course) =>
+          sum +
+          (course.videoCount ??
+            course.lessons?.filter((lesson) => lesson.type === 'VIDEO').length ??
+            0),
+        0,
+      );
       return {
         id: level.id,
         title: level.title,
@@ -105,6 +147,8 @@ export function toProgramSummary(view: EvaluatedProgramView) {
         completedRequiredCount: level.completedRequiredCount,
         courseCount,
         completedCourseCount,
+        lessonCount,
+        videoCount,
         progress: {
           completedCourses: completedCourseCount,
           totalCourses: courseCount,
@@ -114,6 +158,68 @@ export function toProgramSummary(view: EvaluatedProgramView) {
         finalAssessment: level.finalAssessment,
       };
     }),
+  };
+}
+
+export type LessonProgressSnapshot = {
+  lessonId: string;
+  status: string;
+  watchPercentage: number | null;
+  resumePositionSec: number | null;
+};
+
+export function toProgramWorkspace(
+  view: EvaluatedProgramView,
+  progressByLesson: Map<string, LessonProgressSnapshot> = new Map(),
+) {
+  const summary = toProgramSummary(view);
+  const levels = view.levels.map((level) => {
+    const detail = toLearnerLevelDetail(view, level.id)!;
+    const lessons = detail.courses.flatMap((course) =>
+      (course.lessons ?? []).map((lesson) => {
+        const progress = progressByLesson.get(lesson.id);
+        return {
+          ...lesson,
+          courseId: course.id,
+          courseTitle: course.title,
+          assignmentId: course.assignmentId,
+          levelId: level.id,
+          locked: detail.level.locked || !course.assignmentId,
+          status: progress?.status ?? 'NOT_STARTED',
+          watchPercentage: progress?.watchPercentage ?? null,
+          resumePositionSec: progress?.resumePositionSec ?? null,
+        };
+      }),
+    );
+    const completedLessonCount = lessons.filter((lesson) => lesson.status === 'COMPLETED').length;
+    return {
+      ...detail.level,
+      unlockHint: detail.unlockHint,
+      lessonCount: lessons.length,
+      videoCount: lessons.filter((lesson) => lesson.type === 'VIDEO').length,
+      completedLessonCount,
+      courses: detail.courses,
+      lessons,
+    };
+  });
+
+  const flatPlayable = levels.flatMap((level) =>
+    level.lessons.filter((lesson) => !lesson.locked && lesson.assignmentId),
+  );
+  const resumeLesson =
+    flatPlayable.find((lesson) => lesson.status !== 'COMPLETED') ?? flatPlayable[0] ?? null;
+
+  return {
+    ...summary,
+    levels,
+    resume: resumeLesson
+      ? {
+          levelId: resumeLesson.levelId,
+          courseId: resumeLesson.courseId,
+          assignmentId: resumeLesson.assignmentId!,
+          lessonId: resumeLesson.id,
+        }
+      : null,
   };
 }
 

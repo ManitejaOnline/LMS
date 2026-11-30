@@ -87,6 +87,8 @@ export interface LearnerLevelSummary {
   completedRequiredCount: number;
   courseCount: number;
   completedCourseCount: number;
+  lessonCount?: number;
+  videoCount?: number;
   progress: LearnerLevelProgress;
   finalAssessment: LearnerFinalAssessment | null;
 }
@@ -110,9 +112,56 @@ export interface ProgramProgressView {
   totalCourses: number;
   completedCourses: number;
   progressPercent: number;
+  totalVideos?: number;
+  totalLessons?: number;
   certificate: ProgramCertificate | null;
   programCompleted: boolean;
   courseIds: string[];
+}
+
+export interface WorkspaceLessonItem {
+  id: string;
+  title: string;
+  type: string;
+  durationSeconds: number | null;
+  sortOrder: number;
+  courseId: string;
+  courseTitle: string;
+  assignmentId: string | null;
+  levelId: string;
+  locked: boolean;
+  status: string;
+  watchPercentage: number | null;
+  resumePositionSec: number | null;
+}
+
+export interface WorkspaceLevelItem {
+  id: string;
+  title: string;
+  description: string | null;
+  sortOrder: number;
+  number: number;
+  isFinal: boolean;
+  locked: boolean;
+  available: boolean;
+  completed: boolean;
+  status: 'LOCKED' | 'COMPLETED' | 'CURRENT' | 'AVAILABLE';
+  unlockHint: string | null;
+  lessonCount: number;
+  videoCount: number;
+  completedLessonCount: number;
+  lessons: WorkspaceLessonItem[];
+  finalAssessment: LearnerFinalAssessment | null;
+}
+
+export interface ProgramWorkspaceView extends Omit<ProgramProgressView, 'levels'> {
+  levels: WorkspaceLevelItem[];
+  resume: {
+    levelId: string;
+    courseId: string;
+    assignmentId: string;
+    lessonId: string;
+  } | null;
 }
 
 export interface LearnerLevelLessonDetail {

@@ -213,6 +213,17 @@ export class ProgramsController {
     return this.programs.myPrograms(user.userId);
   }
 
+  @Get('learner/programs/:programId/workspace')
+  @ApiOperation({
+    summary: 'Employee learning workspace: all levels, lessons, progress, and resume point',
+  })
+  myWorkspace(
+    @Param('programId') programId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.programs.myWorkspace(programId, user.userId);
+  }
+
   @Get('learner/programs/:programId')
   myProgram(
     @Param('programId') programId: string,

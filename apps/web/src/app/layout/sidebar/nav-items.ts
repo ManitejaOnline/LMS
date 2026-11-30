@@ -19,10 +19,10 @@ export const PRIMARY_NAV: NavItem[] = [
     exact: true,
   },
   {
-    id: 'progress',
-    label: 'Progress',
-    icon: 'pi pi-chart-line',
-    route: '/app/progress',
+    id: 'learning',
+    label: 'My Learning',
+    icon: 'pi pi-book',
+    route: '/app/learning',
     roles: ['EMPLOYEE', 'MANAGER'],
   },
   {

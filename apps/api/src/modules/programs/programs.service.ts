@@ -30,7 +30,12 @@ import {
 } from './dto/program.dto';
 import { ProgramProgressService } from './program-progress.service';
 import { validateProgramPublish } from './program-rules';
-import { toLearnerLevelDetail, toProgramSummary } from './learner-level.view';
+import {
+  toLearnerLevelDetail,
+  toProgramSummary,
+  toProgramWorkspace,
+  type LessonProgressSnapshot,
+} from './learner-level.view';
 
 type ClientMeta = { ipAddress?: string; userAgent?: string };
 
@@ -465,6 +470,45 @@ export class ProgramsService {
     const detail = toLearnerLevelDetail(view, levelId);
     if (!detail) throw new NotFoundException('Level not found in this program.');
     return detail;
+  }
+
+  /** Full program tree (all levels + lessons) for the single-page learning workspace. */
+  async myWorkspace(programId: string, userId: string) {
+    await this.ensureEnrollmentForProgramIfEligible(programId, userId);
+    const enrollment = await this.prisma.programEnrollment.findFirst({
+      where: { programId, userId, deletedAt: null },
+    });
+    if (!enrollment) throw new NotFoundException('You are not enrolled in this program.');
+    await this.progress.syncEnrollment(enrollment.id);
+    const view = await this.progress.evaluate(enrollment.id);
+    const assignmentIds = [
+      ...new Set(
+        view.levels.flatMap((level) =>
+          level.courses.map((course) => course.assignmentId).filter((id): id is string => !!id),
+        ),
+      ),
+    ];
+    const progressRows = assignmentIds.length
+      ? await this.prisma.lessonProgress.findMany({
+          where: { assignmentId: { in: assignmentIds } },
+          select: {
+            lessonId: true,
+            status: true,
+            watchPercentage: true,
+            resumePositionSec: true,
+          },
+        })
+      : [];
+    const progressByLesson = new Map<string, LessonProgressSnapshot>();
+    for (const row of progressRows) {
+      progressByLesson.set(row.lessonId, {
+        lessonId: row.lessonId,
+        status: row.status,
+        watchPercentage: row.watchPercentage,
+        resumePositionSec: row.resumePositionSec,
+      });
+    }
+    return toProgramWorkspace(view, progressByLesson);
   }
 
   async myCertificate(programId: string, userId: string) {

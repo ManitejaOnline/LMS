@@ -20,7 +20,7 @@ import { programRoute } from '../../shared/utils/program-progress.util';
     @if (detail(); as view) {
       <a [routerLink]="programRoute(view.programId)" class="back">← Back to {{ view.programName }}</a>
     } @else {
-      <a routerLink="/app/progress" class="back">← Back to Progress</a>
+      <a routerLink="/app/learning" class="back">← Back to Learning</a>
     }
 
     @if (error()) {

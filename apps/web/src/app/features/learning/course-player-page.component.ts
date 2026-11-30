@@ -930,15 +930,16 @@ export class CoursePlayerPageComponent implements OnInit, OnDestroy {
 
   backLink(): string[] {
     const programId = this.route.snapshot.queryParamMap.get('programId');
-    const levelId = this.route.snapshot.queryParamMap.get('levelId');
-    if (programId && levelId) {
-      return ['/app/learning/programs', programId, 'levels', levelId];
+    if (programId) {
+      return ['/app/learning/programs', programId];
     }
-    return ['/app/progress'];
+    return ['/app/learning'];
   }
 
   backLabel(): string {
-    return this.route.snapshot.queryParamMap.get('levelId') ? 'Back to Level' : 'Back to Progress';
+    return this.route.snapshot.queryParamMap.get('programId')
+      ? 'Back to Course'
+      : 'Back to My Learning';
   }
 
   ngOnInit(): void {

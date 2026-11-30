@@ -4,6 +4,21 @@ export function currentProgramLevel(view: ProgramProgressView): LearnerLevelSumm
   return view.levels.find((level) => !level.locked && !level.completed) ?? view.levels.at(-1) ?? null;
 }
 
+/** First incomplete unlocked level, used for “Your next step”. */
+export function resumeProgramLevel(view: ProgramProgressView): LearnerLevelSummary | null {
+  return view.levels.find((level) => !level.locked && !level.completed) ?? null;
+}
+
+export function levelDisplayTitle(
+  level: Pick<LearnerLevelSummary, 'number' | 'isFinal' | 'title'>,
+): string {
+  if (level.isFinal) {
+    return level.title.toLowerCase().includes('final') ? level.title : `Final — ${level.title}`;
+  }
+  if (/^level\s*\d+/i.test(level.title)) return level.title;
+  return `Level ${level.number} — ${level.title}`;
+}
+
 export function levelLabel(level: Pick<LearnerLevelSummary, 'number' | 'isFinal' | 'title'>): string {
   if (level.isFinal) return `Final Level — ${level.title}`;
   return `Level ${level.number} — ${level.title}`;

@@ -40,11 +40,16 @@ export const routes: Routes = [
       },
       {
         path: 'my-learning',
-        redirectTo: 'progress',
+        redirectTo: 'learning',
         pathMatch: 'full',
       },
       {
         path: 'progress',
+        redirectTo: 'learning',
+        pathMatch: 'full',
+      },
+      {
+        path: 'learning',
         loadComponent: () =>
           import('./features/learning/progress-page.component').then(
             (m) => m.ProgressPageComponent,
@@ -60,15 +65,15 @@ export const routes: Routes = [
       {
         path: 'learning/programs/:programId/levels/:levelId',
         loadComponent: () =>
-          import('./features/learning/program-level-page.component').then(
-            (m) => m.ProgramLevelPageComponent,
+          import('./features/learning/learning-workspace-page.component').then(
+            (m) => m.LearningWorkspacePageComponent,
           ),
       },
       {
         path: 'learning/programs/:programId',
         loadComponent: () =>
-          import('./features/learning/program-overview-page.component').then(
-            (m) => m.ProgramOverviewPageComponent,
+          import('./features/learning/learning-workspace-page.component').then(
+            (m) => m.LearningWorkspacePageComponent,
           ),
       },
       {

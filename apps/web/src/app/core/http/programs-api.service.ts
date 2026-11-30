@@ -9,6 +9,7 @@ import type {
   ProgramDetail,
   ProgramListItem,
   ProgramProgressView,
+  ProgramWorkspaceView,
 } from '../models/program.models';
 
 @Injectable({ providedIn: 'root' })
@@ -137,6 +138,14 @@ export class ProgramsApiService {
   myProgram(programId: string): Observable<ProgramProgressView> {
     return this.http
       .get<ApiSuccessResponse<ProgramProgressView>>(`${this.baseUrl}/learner/programs/${programId}`)
+      .pipe(map((r) => r.data));
+  }
+
+  myWorkspace(programId: string): Observable<ProgramWorkspaceView> {
+    return this.http
+      .get<ApiSuccessResponse<ProgramWorkspaceView>>(
+        `${this.baseUrl}/learner/programs/${programId}/workspace`,
+      )
       .pipe(map((r) => r.data));
   }
 

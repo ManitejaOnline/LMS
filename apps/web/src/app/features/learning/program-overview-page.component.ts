@@ -8,7 +8,8 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import {
-  levelEyebrow,
+  currentProgramLevel,
+  levelDisplayTitle,
   levelRoute,
 } from '../../shared/utils/program-progress.util';
 
@@ -24,19 +25,33 @@ import {
     Message,
   ],
   template: `
-    <a routerLink="/app/progress" class="back">← Back to Progress</a>
     @if (error()) {
       <p-message severity="error" [text]="error()!" styleClass="w-full mb-3" />
     }
     @if (loading()) {
-      <app-loading-state message="Loading program…" />
+      <app-loading-state message="Loading course…" />
     } @else if (program(); as prog) {
-      <app-page-header [title]="prog.programName" />
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a routerLink="/app/learning">Learning</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ prog.programName }}</span>
+      </nav>
+
+      <app-page-header [title]="prog.programName" subtitle="All levels" />
+
       <section class="ctp-card panel">
         <div class="head">
-          <div>
-            <p class="progress-label">Overall Progress</p>
-            <p class="progress-copy">{{ prog.completedCourses }} / {{ prog.totalCourses }} Courses Completed</p>
+          <div class="progress-lead">
+            <div class="progress-icon" aria-hidden="true">
+              <i class="pi pi-sitemap"></i>
+            </div>
+            <div>
+              <p class="progress-label">Overall Progress</p>
+              <p class="progress-copy">
+                {{ prog.completedCourses }} / {{ prog.totalCourses }} Courses Completed
+                · {{ prog.progressPercent }}%
+              </p>
+            </div>
           </div>
           <app-status-badge [status]="prog.status" />
         </div>
@@ -47,79 +62,299 @@ import {
           </a>
         }
       </section>
-      <h2 class="levels-heading">All levels</h2>
-      <div class="levels">
-        @for (level of prog.levels; track level.id) {
-          <a [routerLink]="levelRoute(prog.programId, level.id)" class="level-card" [class.locked]="level.locked" [class.done]="level.completed">
-            <div>
-              <p class="eyebrow">{{ levelEyebrow(level) }}</p>
-              <h3>{{ level.title }}</h3>
-              <p class="muted">{{ levelMeta(level) }}</p>
-              <p class="muted">{{ levelCounts(level) }}</p>
-              @if (level.completed) {
-                <p class="state ok">✓ Completed</p>
-              } @else if (level.locked) {
-                <p class="state lock">Locked</p>
+
+      <h2 class="path-heading">Learning path</h2>
+      <ol class="path" role="list">
+        @for (level of prog.levels; track level.id; let i = $index; let last = $last) {
+          <li
+            class="path-item"
+            [class.current]="isCurrent(level)"
+            [class.done]="level.completed"
+            [class.locked]="level.locked"
+            [class.last]="last"
+          >
+            <div class="rail" aria-hidden="true">
+              <span class="node" [class.check]="level.completed">
+                @if (level.completed) {
+                  <i class="pi pi-check"></i>
+                } @else if (level.locked) {
+                  <i class="pi pi-lock"></i>
+                } @else {
+                  {{ level.number || i + 1 }}
+                }
+              </span>
+              @if (!last) {
+                <span class="line"></span>
               }
             </div>
-            <span class="open" [class.play]="!level.locked">
+
+            <div class="level-card">
+              <div class="level-main">
+                <div class="level-title-row">
+                  <h3>{{ levelDisplayTitle(level) }}</h3>
+                  @if (isCurrent(level)) {
+                    <span class="chip current-chip">Current</span>
+                  } @else if (level.completed) {
+                    <span class="chip done-chip">Done</span>
+                  } @else if (level.locked) {
+                    <span class="chip lock-chip">Locked</span>
+                  } @else {
+                    <span class="chip next-chip">Up next</span>
+                  }
+                </div>
+                <p class="muted">
+                  {{ levelMeta(level) }}{{ countsSuffix(level) }}
+                  @if (level.description) {
+                    · {{ level.description }}
+                  }
+                </p>
+              </div>
+
               @if (level.locked) {
-                Locked
+                <span class="action muted-action">
+                  <i class="pi pi-lock" aria-hidden="true"></i>
+                  Locked
+                </span>
               } @else {
-                <i class="pi pi-play" aria-hidden="true"></i>
-                {{ level.completed ? 'Review' : 'Start' }}
+                <a
+                  [routerLink]="levelRoute(prog.programId, level.id)"
+                  class="no-underline"
+                >
+                  <p-button
+                    [label]="levelCta(level)"
+                    icon="pi pi-play"
+                    size="small"
+                    [outlined]="!isCurrent(level) && !level.completed"
+                  />
+                </a>
               }
-            </span>
-          </a>
+            </div>
+          </li>
         }
-      </div>
+      </ol>
     }
   `,
   styles: [
     `
-      .back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: var(--s3); color: var(--ctp-primary); text-decoration: none; }
-      .panel { padding: 18px; margin-bottom: var(--ctp-section-gap); display: grid; gap: 12px; }
-      .head { display: flex; justify-content: space-between; gap: 12px; }
-      .levels-heading { margin: 0 0 12px; font-size: 16px; }
-      .levels {
+      .crumbs {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: var(--ctp-muted);
+      }
+      .crumbs a {
+        color: var(--ctp-primary);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .panel {
+        padding: 18px;
+        margin-bottom: var(--ctp-section-gap);
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
       }
-      .level-card {
-        display: flex; justify-content: space-between; align-items: center; gap: 12px;
-        border: 1px solid var(--ctp-border); border-radius: var(--ctp-radius); padding: 16px;
-        min-height: 120px; text-decoration: none; color: inherit; background: #fff;
+      .head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: flex-start;
       }
-      .level-card.locked { opacity: 0.9; background: #fafafa; }
-      .level-card.done { border-color: #b7e4c7; }
-      .eyebrow { margin: 0; font-size: 14px; letter-spacing: 0.06em; color: var(--ctp-muted); font-weight: 600; }
-      h3 { margin: 2px 0 0; font-size: 16px; }
-      .progress-label { margin: 0; font-size: 13px; color: var(--ctp-muted); }
-      .progress-copy { margin: 2px 0 0; font-size: 13px; font-weight: 600; }
-      .muted { color: var(--ctp-muted); font-size: 13px; margin: 2px 0 0; }
-      .state { font-size: 13px; font-weight: 600; margin: 6px 0 0; }
-      .ok { color: #157347; }
-      .current { color: var(--ctp-primary); }
-      .lock { color: var(--ctp-muted); }
-      .bar { height: 4px; border-radius: 999px; background: var(--ctp-border); overflow: hidden; }
-      .bar span { display: block; height: 100%; background: var(--ctp-primary); }
-      .open {
-        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-        min-height: 44px; min-width: 112px;
-        border: 1px solid var(--ctp-border); border-radius: var(--ctp-radius); font-weight: 600; font-size: 13px;
-        padding: 0 12px; white-space: nowrap;
+      .progress-lead {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
       }
-      .open.play {
+      .progress-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--ctp-primary-soft);
+        color: var(--ctp-primary);
+        flex-shrink: 0;
+      }
+      .progress-label {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ctp-muted);
+      }
+      .progress-copy {
+        margin: 2px 0 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 999px;
+        background: #e8edf3;
+        overflow: hidden;
+      }
+      .bar span {
+        display: block;
+        height: 100%;
         background: var(--ctp-primary);
-        border-color: var(--ctp-primary);
-        color: #fff;
       }
-      .open.play i { font-size: 12px; }
+      .path-heading {
+        margin: 0 0 14px;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .path {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-width: 860px;
+      }
+      .path-item {
+        display: grid;
+        grid-template-columns: 36px 1fr;
+        gap: 14px;
+        align-items: stretch;
+      }
+      .rail {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100%;
+      }
+      .node {
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        font-weight: 700;
+        background: #eef2f7;
+        color: #475569;
+        border: 2px solid #dbe3ee;
+        flex-shrink: 0;
+        z-index: 1;
+      }
+      .node i { font-size: 12px; }
+      .node.check {
+        background: #edf7f0;
+        border-color: #86efac;
+        color: #157347;
+      }
+      .path-item.current .node {
+        background: #fff7ed;
+        border-color: #f59e0b;
+        color: #b45309;
+      }
+      .path-item.locked .node {
+        background: #f3f4f6;
+        border-color: #e5e7eb;
+        color: #9ca3af;
+      }
+      .line {
+        width: 2px;
+        flex: 1;
+        min-height: 18px;
+        background: #dbe3ee;
+        margin: 4px 0;
+      }
+      .path-item.done .line {
+        background: #86efac;
+      }
+      .level-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 16px 18px;
+        margin-bottom: 12px;
+        border: 1px solid var(--ctp-border);
+        border-radius: 14px;
+        background: #fff;
+        min-height: 88px;
+        box-sizing: border-box;
+      }
+      .path-item.current .level-card {
+        border-color: #f59e0b;
+        box-shadow: 0 0 0 1px color-mix(in srgb, #f59e0b 25%, transparent);
+        background: #fffdf8;
+      }
+      .path-item.done .level-card {
+        border-color: #b7e4c7;
+      }
+      .path-item.locked .level-card {
+        background: #fafafa;
+      }
+      .level-main { min-width: 0; flex: 1; }
+      .level-title-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      h3 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+      .muted {
+        margin: 6px 0 0;
+        color: var(--ctp-muted);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .current-chip {
+        background: #ffedd5;
+        color: #c2410c;
+      }
+      .next-chip {
+        background: #eef2ff;
+        color: #3730a3;
+      }
+      .done-chip {
+        background: #edf7f0;
+        color: #157347;
+      }
+      .lock-chip {
+        background: #f3f4f6;
+        color: #6b7280;
+      }
+      .action {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 0 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .muted-action {
+        color: var(--ctp-muted);
+        background: #f3f4f6;
+      }
       @media (max-width: 720px) {
-        .head, .level-card { flex-direction: column; align-items: stretch; }
-        .open { width: 100%; }
-        .levels { grid-template-columns: 1fr; }
+        .head { flex-direction: column; }
+        .level-card {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .level-card a,
+        :host ::ng-deep .level-card .p-button {
+          width: 100%;
+        }
       }
     `,
   ],
@@ -130,8 +365,9 @@ export class ProgramOverviewPageComponent implements OnInit {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly program = signal<ProgramProgressView | null>(null);
+  private currentLevelId: string | null = null;
 
-  levelEyebrow = levelEyebrow;
+  levelDisplayTitle = levelDisplayTitle;
   levelRoute = levelRoute;
 
   ngOnInit(): void {
@@ -139,13 +375,24 @@ export class ProgramOverviewPageComponent implements OnInit {
     this.api.myProgram(programId).subscribe({
       next: (program) => {
         this.program.set(program);
+        this.currentLevelId = currentProgramLevel(program)?.id ?? null;
         this.loading.set(false);
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set(err?.error?.error?.message ?? 'Program not found');
+        this.error.set(err?.error?.error?.message ?? 'Course not found');
       },
     });
+  }
+
+  isCurrent(level: LearnerLevelSummary): boolean {
+    return !!this.currentLevelId && level.id === this.currentLevelId && !level.completed;
+  }
+
+  levelCta(level: LearnerLevelSummary): string {
+    if (level.completed) return 'Review level';
+    if (level.completedCourseCount > 0) return 'Continue level';
+    return 'Start level';
   }
 
   levelMeta(level: LearnerLevelSummary): string {
@@ -153,9 +400,8 @@ export class ProgramOverviewPageComponent implements OnInit {
     return `${level.courseCount} ${level.courseCount === 1 ? 'Course' : 'Courses'}`;
   }
 
-  levelCounts(level: LearnerLevelSummary): string {
+  countsSuffix(level: LearnerLevelSummary): string {
     if (level.isFinal && !level.courseCount) return '';
-    return `${level.completedCourseCount} / ${level.courseCount} Completed`;
+    return ` · ${level.completedCourseCount} / ${level.courseCount} completed`;
   }
-
 }
