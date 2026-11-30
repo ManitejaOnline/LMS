@@ -55,7 +55,13 @@ import { clampVideoStartAt, videoWatchPercentage } from '../../utils/video-resum
         @if (loadError()) {
           <p class="video-error">This video could not be loaded. Refresh the page and try again.</p>
         }
-        <div class="video-watermark" aria-hidden="true">VEB Healthcare</div>
+        <img
+          class="video-watermark"
+          src="/brand/logo.png"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+        />
       </div>
     </div>
   `,
@@ -118,20 +124,19 @@ import { clampVideoStartAt, videoWatchPercentage } from '../../utils/video-resum
       }
       .video-watermark {
         position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
+        right: 14px;
+        bottom: 14px;
+        width: clamp(72px, 14vw, 110px);
+        height: auto;
+        max-height: 40px;
+        object-fit: contain;
+        object-position: right bottom;
         pointer-events: none;
         user-select: none;
         -webkit-user-select: none;
         z-index: 2;
-        color: #ffffff;
-        opacity: 0.22;
-        font-size: clamp(16px, 2.6vw, 22px);
-        font-weight: 500;
-        letter-spacing: 0.02em;
-        white-space: nowrap;
-        line-height: 1.2;
+        opacity: 0.38;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
       }
     `,
   ],

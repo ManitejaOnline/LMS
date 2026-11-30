@@ -11,11 +11,12 @@ describe('pdf page watermark layout', () => {
     canvas.height = 500;
     canvas.style.width = '400px';
     canvas.style.height = '500px';
-    const watermark = document.createElement('div');
+    const watermark = document.createElement('img');
     watermark.className = 'pdf-watermark';
-    watermark.textContent = 'VEB Healthcare';
+    watermark.src = '/brand/logo.png';
+    watermark.alt = '';
     watermark.style.cssText =
-      'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-20deg);pointer-events:none;';
+      'position:absolute;right:12px;bottom:12px;width:96px;opacity:0.42;pointer-events:none;';
     page.appendChild(canvas);
     page.appendChild(watermark);
     viewport.appendChild(page);

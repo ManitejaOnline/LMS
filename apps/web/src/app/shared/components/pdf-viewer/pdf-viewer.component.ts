@@ -150,7 +150,13 @@ type FitMode = 'width' | 'page' | 'custom';
       >
         <div class="pdf-page">
           <canvas #canvas></canvas>
-          <div class="pdf-watermark" aria-hidden="true">VEB Healthcare</div>
+          <img
+            class="pdf-watermark"
+            src="/brand/logo.png"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
         </div>
       </div>
 
@@ -243,20 +249,19 @@ type FitMode = 'width' | 'page' | 'custom';
       }
       .pdf-watermark {
         position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
+        right: 12px;
+        bottom: 12px;
+        width: clamp(68px, 16%, 104px);
+        height: auto;
+        max-height: 36px;
+        object-fit: contain;
+        object-position: right bottom;
         pointer-events: none;
         user-select: none;
         -webkit-user-select: none;
         z-index: 1;
-        color: #64748b;
-        opacity: 0.14;
-        font-size: 16px;
-        font-weight: 500;
-        letter-spacing: 0.02em;
-        white-space: nowrap;
-        line-height: 1.2;
+        opacity: 0.42;
+        filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18));
       }
       .error,
       .search-status {

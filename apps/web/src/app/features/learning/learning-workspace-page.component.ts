@@ -8,11 +8,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { InputText } from 'primeng/inputtext';
 import { LearningApiService } from '../../core/http/learning-api.service';
 import { ProgramsApiService } from '../../core/http/programs-api.service';
 import { LearningTrackerService } from '../../core/learning/learning-tracker.service';
@@ -31,7 +29,6 @@ import type {
 import type {
   ProgramWorkspaceView,
   WorkspaceLessonItem,
-  WorkspaceLevelItem,
 } from '../../core/models/program.models';
 import { isLessonSequentiallyLocked } from '../../shared/utils/sequential-lessons.util';
 import { videoResumeSeconds } from '../../shared/utils/video-resume.util';
@@ -44,10 +41,8 @@ type ContentTab = 'about' | 'resources' | 'notes';
   standalone: true,
   imports: [
     RouterLink,
-    FormsModule,
     Button,
     Message,
-    InputText,
     VideoPlayerComponent,
     PdfViewerComponent,
     LoadingStateComponent,
@@ -235,20 +230,8 @@ type ContentTab = 'about' | 'resources' | 'notes';
               </button>
             </div>
 
-            <div class="search">
-              <i class="pi pi-search" aria-hidden="true"></i>
-              <input
-                pInputText
-                type="search"
-                placeholder="Search levels or videos…"
-                [ngModel]="search()"
-                (ngModelChange)="onSearch($event)"
-                aria-label="Search levels or videos"
-              />
-            </div>
-
             <div class="tree" role="tree">
-              @for (level of filteredLevels(); track level.id) {
+              @for (level of workspaceLevels(); track level.id) {
                 <div class="level-block" role="treeitem" [attr.aria-expanded]="isExpanded(level.id)">
                   <button
                     type="button"
@@ -303,7 +286,7 @@ type ContentTab = 'about' | 'resources' | 'notes';
                   }
                 </div>
               } @empty {
-                <p class="muted empty-search">No levels or videos match your search.</p>
+                <p class="muted empty-search">No levels in this course yet.</p>
               }
             </div>
 
@@ -519,7 +502,7 @@ type ContentTab = 'about' | 'resources' | 'notes';
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 14px 14px 8px;
+        padding: 14px 14px 10px;
       }
       .nav-head h3 {
         margin: 0;
@@ -531,23 +514,6 @@ type ContentTab = 'about' | 'resources' | 'notes';
         border: 0;
         background: transparent;
         cursor: pointer;
-      }
-      .search {
-        position: relative;
-        margin: 0 14px 10px;
-      }
-      .search i {
-        position: absolute;
-        left: 10px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: var(--ctp-muted);
-        font-size: 12px;
-      }
-      .search input {
-        width: 100%;
-        padding-left: 30px;
-        box-sizing: border-box;
       }
       .tree {
         overflow: auto;
@@ -720,7 +686,6 @@ export class LearningWorkspacePageComponent implements OnInit, OnDestroy {
   readonly activeLessonId = signal<string | null>(null);
   readonly activeAssignmentId = signal<string | null>(null);
   readonly expanded = signal<Record<string, boolean>>({});
-  readonly search = signal('');
   readonly tab = signal<ContentTab>('about');
   readonly navOpen = signal(false);
   readonly videoStartAt = signal(0);
@@ -759,25 +724,7 @@ export class LearningWorkspacePageComponent implements OnInit, OnDestroy {
     return ws.levels.find((level) => level.id === lesson.levelId) ?? null;
   });
 
-  readonly filteredLevels = computed(() => {
-    const ws = this.workspace();
-    if (!ws) return [] as WorkspaceLevelItem[];
-    const q = this.search().trim().toLowerCase();
-    if (!q) return ws.levels;
-    return ws.levels
-      .map((level) => {
-        const levelHit =
-          level.title.toLowerCase().includes(q) ||
-          `level ${level.number}`.includes(q) ||
-          String(level.number) === q;
-        const lessons = level.lessons.filter(
-          (lesson) => levelHit || lesson.title.toLowerCase().includes(q),
-        );
-        if (!levelHit && !lessons.length) return null;
-        return { ...level, lessons: levelHit ? level.lessons : lessons };
-      })
-      .filter((level): level is WorkspaceLevelItem => !!level);
-  });
+  readonly workspaceLevels = computed(() => this.workspace()?.levels ?? []);
 
   readonly currentProgress = computed(() => {
     const id = this.activeLessonId();
@@ -874,17 +821,6 @@ export class LearningWorkspacePageComponent implements OnInit, OnDestroy {
 
   toggleLevel(levelId: string): void {
     this.expanded.update((map) => ({ ...map, [levelId]: !map[levelId] }));
-  }
-
-  onSearch(value: string): void {
-    this.search.set(value);
-    const q = value.trim().toLowerCase();
-    if (!q) return;
-    const expand: Record<string, boolean> = { ...this.expanded() };
-    for (const level of this.filteredLevels()) {
-      expand[level.id] = true;
-    }
-    this.expanded.set(expand);
   }
 
   durationLabel(lesson: Pick<WorkspaceLessonItem, 'durationSeconds'>): string | null {

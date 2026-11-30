@@ -1,19 +1,20 @@
 import { Component, inject, input } from '@angular/core';
 import { ContentProtectionService } from '../../../core/content-protection/content-protection.service';
 
-/** Horizontal watermark overlay — place inside fullscreen shells so it stays visible. */
+/** Corner logo watermark for protected learning content. */
 @Component({
   selector: 'app-content-watermark',
   standalone: true,
   template: `
     @if (protection.active()) {
-      <div class="wm" [class.tone-light]="tone() === 'light'" aria-hidden="true">
-        @for (tile of tiles; track $index) {
-          <div class="wm-tile">
-            <div>{{ wm.employeeName }} · {{ wm.employeeId }} · {{ wm.companyName }} · {{ wm.timestampLabel }}</div>
-          </div>
-        }
-      </div>
+      <img
+        class="wm-logo"
+        [class.tone-light]="tone() === 'light'"
+        src="/brand/logo.png"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+      />
     }
   `,
   styles: [
@@ -21,36 +22,25 @@ import { ContentProtectionService } from '../../../core/content-protection/conte
       :host {
         display: contents;
       }
-      .wm {
+      .wm-logo {
         position: absolute;
-        inset: -10%;
+        right: 14px;
+        bottom: 14px;
         z-index: 28;
+        width: clamp(72px, 14vw, 110px);
+        height: auto;
+        max-height: 40px;
+        object-fit: contain;
+        object-position: right bottom;
         pointer-events: none;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(220px, 1fr));
-        grid-auto-rows: minmax(120px, auto);
-        gap: 48px 32px;
-        transform: none;
-        opacity: 0.14;
-        color: #0f172a;
-        font-size: clamp(11px, 1.4vw, 13px);
-        font-weight: 600;
-        line-height: 1.35;
         user-select: none;
         -webkit-user-select: none;
+        opacity: 0.4;
+        filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.2));
       }
-      .wm.tone-light {
-        color: #f8fafc;
-      }
-      .wm-tile {
-        white-space: nowrap;
-        text-align: center;
-      }
-      @media (max-width: 720px) {
-        .wm {
-          grid-template-columns: 1fr;
-          font-size: 11px;
-        }
+      .wm-logo.tone-light {
+        opacity: 0.36;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
       }
     `,
   ],
@@ -58,9 +48,4 @@ import { ContentProtectionService } from '../../../core/content-protection/conte
 export class ContentWatermarkComponent {
   readonly protection = inject(ContentProtectionService);
   readonly tone = input<'dark' | 'light'>('dark');
-  readonly tiles = Array.from({ length: 24 });
-
-  get wm() {
-    return this.protection.watermark();
-  }
 }
