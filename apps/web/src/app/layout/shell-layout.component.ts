@@ -33,21 +33,32 @@ import { SidebarStateService } from './sidebar/sidebar-state.service';
         <app-sidebar [loggingOut]="loggingOut()" (logout)="logout()" />
       </div>
 
-      @if (sidebar.isOverlayMode() && !sidebar.isOverlayOpen()) {
-        <button
-          type="button"
-          class="overlay-rail-toggle"
-          aria-label="Open navigation"
-          [attr.aria-expanded]="false"
-          (click)="sidebar.openOverlay()"
-        >
-          <i class="pi pi-bars" aria-hidden="true"></i>
-        </button>
-      }
-
       <div class="main">
         <header class="topbar">
           <div class="topbar-left">
+            @if (sidebar.isOverlayMode()) {
+              <button
+                type="button"
+                class="mobile-menu-btn"
+                [attr.aria-label]="sidebar.isOverlayOpen() ? 'Close navigation' : 'Open navigation'"
+                [attr.aria-expanded]="sidebar.isOverlayOpen()"
+                (click)="sidebar.toggle()"
+              >
+                <i
+                  class="pi"
+                  [class.pi-bars]="!sidebar.isOverlayOpen()"
+                  [class.pi-times]="sidebar.isOverlayOpen()"
+                  aria-hidden="true"
+                ></i>
+              </button>
+              @if (!sidebar.isOverlayOpen()) {
+                <img
+                  class="mobile-brand-logo"
+                  src="/brand/logo.png"
+                  alt="VEB Healthcare"
+                />
+              }
+            }
             <h1 class="page-heading">{{ pageTitle() }}</h1>
           </div>
 
@@ -137,8 +148,15 @@ import { SidebarStateService } from './sidebar/sidebar-state.service';
       .shell.overlay-mode .sidebar-slot {
         width: 0;
         overflow: visible;
-        position: static;
+        position: fixed;
+        top: 0;
+        left: 0;
         height: 0;
+        z-index: 40;
+        pointer-events: none;
+      }
+      .shell.overlay-mode.overlay-open .sidebar-slot {
+        pointer-events: auto;
       }
       .main {
         flex: 1 1 auto;
@@ -205,30 +223,36 @@ import { SidebarStateService } from './sidebar/sidebar-state.service';
         outline: 2px solid var(--ctp-primary);
         outline-offset: 1px;
       }
-      .overlay-rail-toggle {
-        position: fixed;
-        top: 12px;
-        left: 8px;
-        z-index: 36;
-        width: 36px;
-        height: 36px;
+      .mobile-menu-btn {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
         border: 1px solid var(--ctp-border);
         background: var(--ctp-surface);
         border-radius: var(--ctp-radius);
-        color: var(--ctp-muted);
+        color: var(--ctp-ink);
         cursor: pointer;
         display: grid;
         place-items: center;
-        font-size: 15px;
-        box-shadow: var(--ctp-shadow);
+        font-size: 16px;
+        flex-shrink: 0;
+        padding: 0;
       }
-      .overlay-rail-toggle:hover {
-        color: var(--ctp-ink);
+      .mobile-menu-btn:hover {
         background: var(--ctp-bg);
       }
-      .overlay-rail-toggle:focus-visible {
+      .mobile-menu-btn:focus-visible {
         outline: 2px solid var(--ctp-primary);
         outline-offset: 1px;
+      }
+      .mobile-brand-logo {
+        display: block;
+        height: 28px;
+        width: auto;
+        max-width: 120px;
+        object-fit: contain;
+        object-position: left center;
+        flex-shrink: 0;
       }
       .notif-dot {
         position: absolute;
@@ -322,9 +346,17 @@ import { SidebarStateService } from './sidebar/sidebar-state.service';
         position: fixed;
         inset: 0;
         border: none;
-        background: rgba(17, 24, 39, 0.35);
+        background: rgba(17, 24, 39, 0.4);
         z-index: 35;
         cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .shell.overlay-mode .topbar {
+        padding-left: max(12px, env(safe-area-inset-left));
+        padding-right: max(12px, env(safe-area-inset-right));
+      }
+      .shell.overlay-mode .page-heading {
+        font-size: 15px;
       }
       @media (max-width: 720px) {
         .user-meta {
@@ -332,6 +364,13 @@ import { SidebarStateService } from './sidebar/sidebar-state.service';
         }
         .content {
           padding: var(--s3);
+        }
+        .shell.overlay-mode .mobile-brand-logo {
+          max-width: min(140px, 42vw);
+          height: 30px;
+        }
+        .shell.overlay-mode .page-heading {
+          display: none;
         }
       }
     `,

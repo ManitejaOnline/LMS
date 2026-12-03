@@ -33,10 +33,10 @@ import { SidebarStateService } from './sidebar-state.service';
           <i class="pi pi-bars" aria-hidden="true"></i>
         </button>
         <img
-          src="brand/logo.png"
+          src="/brand/logo.png"
           alt="VEB Healthcare Private"
           class="brand-logo"
-          [attr.aria-hidden]="collapsed() ? true : null"
+          [attr.aria-hidden]="collapsed() && !overlay() ? true : null"
         />
       </div>
 
@@ -165,7 +165,16 @@ import { SidebarStateService } from './sidebar-state.service';
         box-shadow: none;
       }
       .collapsed .brand-logo {
-        display: none;
+        display: block;
+        width: 36px;
+        max-width: 36px;
+        max-height: 28px;
+        object-fit: contain;
+        object-position: center;
+      }
+      .collapsed .brand {
+        flex-direction: column;
+        gap: 4px;
       }
       .nav {
         display: grid;
@@ -320,36 +329,66 @@ import { SidebarStateService } from './sidebar-state.service';
         top: 0;
         left: 0;
         z-index: 40;
+        height: 100dvh;
         height: 100vh;
-        width: var(--ctp-sidebar-w-expanded, 240px);
-        transform: translateX(-105%);
+        width: min(280px, 86vw);
+        max-width: 320px;
+        padding-top: max(8px, env(safe-area-inset-top));
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+        padding-left: max(8px, env(safe-area-inset-left));
+        transform: translateX(-110%);
         transition: transform 220ms ease-in-out;
         box-shadow: none;
+        visibility: hidden;
+        pointer-events: none;
+        -webkit-overflow-scrolling: touch;
       }
       .sidebar.overlay.open {
         transform: translateX(0);
-        box-shadow: 8px 0 24px rgba(17, 24, 39, 0.12);
+        box-shadow: 8px 0 28px rgba(17, 24, 39, 0.18);
+        visibility: visible;
+        pointer-events: auto;
+      }
+      .sidebar.overlay .brand {
+        justify-content: flex-start;
+        gap: 8px;
+        min-height: 48px;
+        padding: 8px 6px 12px;
+      }
+      .sidebar.overlay .brand-toggle {
+        width: 40px;
+        height: 40px;
+        font-size: 16px;
       }
       .sidebar.overlay .nav-label {
-        opacity: 1;
-        transform: none;
-        max-width: none;
+        position: static;
         width: auto;
-        flex: initial;
+        height: auto;
+        margin: 0;
+        clip: auto;
         overflow: visible;
+        white-space: nowrap;
+        opacity: 1;
         pointer-events: auto;
       }
       .sidebar.overlay .brand-logo {
         display: block;
-        max-width: 160px;
-        max-height: 42px;
+        max-width: min(168px, 52vw);
+        max-height: 40px;
       }
       .sidebar.overlay .nav a,
       .sidebar.overlay .sidebar-footer a,
       .sidebar.overlay .logout-btn {
         justify-content: flex-start;
+        min-height: 44px;
+        height: 44px;
         padding: 0 12px;
         gap: 10px;
+      }
+      .sidebar.overlay .nav a::after,
+      .sidebar.overlay .sidebar-footer a::after,
+      .sidebar.overlay .logout-btn::after {
+        display: none;
       }
     `,
   ],

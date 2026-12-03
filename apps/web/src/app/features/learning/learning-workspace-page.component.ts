@@ -743,24 +743,15 @@ export class LearningWorkspacePageComponent implements OnInit, OnDestroy {
     this.programsApi.myWorkspace(programId).subscribe({
       next: (ws) => {
         this.workspace.set(ws);
-        const expand: Record<string, boolean> = {};
-        const resumeLevelId = ws.resume?.levelId ?? ws.levels.find((l) => !l.locked)?.id;
-        for (const level of ws.levels) {
-          expand[level.id] = level.id === resumeLevelId || (!level.locked && !level.completed);
-        }
-        // Keep first current expanded; collapse distant completed levels by default.
-        if (ws.levels.length > 8) {
-          for (const level of ws.levels) {
-            expand[level.id] = level.id === resumeLevelId;
-          }
-        }
-        this.expanded.set(expand);
-        this.bootLoading.set(false);
-
         const levelIdParam = this.route.snapshot.paramMap.get('levelId');
-        if (levelIdParam) {
-          this.expanded.update((map) => ({ ...map, [levelIdParam]: true }));
-        }
+        const currentLevelId =
+          levelIdParam ??
+          ws.resume?.levelId ??
+          ws.levels.find((l) => !l.locked && !l.completed)?.id ??
+          ws.levels[0]?.id ??
+          null;
+        this.expandOnlyLevel(currentLevelId);
+        this.bootLoading.set(false);
 
         const requestedLesson = this.route.snapshot.queryParamMap.get('lessonId');
         const requestedAssignment = this.route.snapshot.queryParamMap.get('assignmentId');
@@ -820,7 +811,25 @@ export class LearningWorkspacePageComponent implements OnInit, OnDestroy {
   }
 
   toggleLevel(levelId: string): void {
-    this.expanded.update((map) => ({ ...map, [levelId]: !map[levelId] }));
+    if (this.isExpanded(levelId)) {
+      this.expanded.update((map) => ({ ...map, [levelId]: false }));
+      return;
+    }
+    this.expandOnlyLevel(levelId);
+  }
+
+  /** Accordion: only one level open at a time. */
+  private expandOnlyLevel(levelId: string | null): void {
+    const ws = this.workspace();
+    if (!ws) {
+      this.expanded.set(levelId ? { [levelId]: true } : {});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    for (const level of ws.levels) {
+      next[level.id] = !!levelId && level.id === levelId;
+    }
+    this.expanded.set(next);
   }
 
   durationLabel(lesson: Pick<WorkspaceLessonItem, 'durationSeconds'>): string | null {
@@ -928,7 +937,7 @@ export class LearningWorkspacePageComponent implements OnInit, OnDestroy {
     if (!lesson.assignmentId) return;
     this.error.set(null);
     this.tab.set('about');
-    this.expanded.update((map) => ({ ...map, [lesson.levelId]: true }));
+    this.expandOnlyLevel(lesson.levelId);
 
     const sameAssignment = this.activeAssignmentId() === lesson.assignmentId && this.payload();
     this.activeLessonId.set(lesson.id);
